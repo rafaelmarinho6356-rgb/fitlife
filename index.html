@@ -218,14 +218,12 @@ button:active{transform:scale(.975)}
 
 
 /* FITLIFE — vídeo de abertura: fade de entrada e saída */
-#fitlifeIntro{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;background:#000;opacity:1;visibility:visible;isolation:isolate;transition:opacity 1.15s ease,visibility 1.15s ease}
+#fitlifeIntro{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;z-index:10000;display:grid;place-items:center;overflow:hidden;background:#000;opacity:1;visibility:visible;isolation:isolate;touch-action:manipulation;transition:opacity 1.15s ease,visibility 1.15s ease}
 #fitlifeIntro.is-ending{opacity:0;visibility:hidden;pointer-events:none}
-#fitlifeIntroVideo{display:block;width:100%;height:100%;object-fit:contain;background:#000;opacity:1;transition:opacity 1.35s ease}
+#fitlifeIntroVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;background:#000;opacity:1;transition:opacity 1.35s ease}
 #fitlifeIntro.is-ending #fitlifeIntroVideo{opacity:0;transition-duration:1.1s}
 #fitlifeIntro:after{content:"";position:absolute;inset:0;z-index:2;background:#000;opacity:1;pointer-events:none;transition:opacity 1.5s ease}
 #fitlifeIntro.is-visible:after{opacity:0}
-#fitlifeIntroSound{position:absolute;z-index:5;left:20px;bottom:max(22px,env(safe-area-inset-bottom));border:1px solid #baff3580;border-radius:22px;padding:11px 16px;background:#07130de8;color:#e6ffca;font:700 12px Arial,sans-serif;backdrop-filter:blur(8px);box-shadow:0 4px 22px #0008}
-#fitlifeIntroSound[hidden]{display:none}
 .auth-screen.intro-hidden{opacity:0;pointer-events:none;transition:opacity 1.15s ease}
 .auth-screen.intro-revealed{opacity:1;pointer-events:auto}
 @media(prefers-reduced-motion:reduce){#fitlifeIntro,#fitlifeIntroVideo,.auth-screen.intro-hidden{transition-duration:.5s!important}}
@@ -460,10 +458,10 @@ body{background-color:#06150d!important;background-image:linear-gradient(180deg,
 
 </style></head>
 <body><div id="fitlifeIntro" aria-label="Introdução FITLIFE">
- <video id="fitlifeIntroVideo" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture>
+ <video id="fitlifeIntroVideo" autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture>
   <source src="./assets/intro-fitlife.mp4" type="video/mp4">
  </video>
- <button id="fitlifeIntroSound" type="button" aria-label="Ativar áudio da introdução">♫ Ativar som</button>
+
 </div>
 <div class="toast" id="toast">Salvo com sucesso!</div><button class="install-app" id="installAppBtn" type="button" onclick="installFitlife()">↓ Instalar app</button>
 <section class="auth-screen intro-hidden" id="authScreen">
@@ -993,48 +991,72 @@ function gymDistance(a,b,c,d){const R=6371000,rad=x=>x*Math.PI/180,dl=rad(c-a),d
 function gymText(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function gymCacheKey(lat,lon,r){return 'fitGymCache:'+lat.toFixed(3)+':'+lon.toFixed(3)+':'+r}
 function renderGymCache(){try{const c=JSON.parse(localStorage.fitGymLast||'null');if(c&&Date.now()-c.savedAt<1800000){renderGymResults(c.items,c.lat,c.lon);$('gymStatus').textContent='Resultados recentes carregados. Atualize a busca para consultar novamente.'}}catch(e){}}
+async function fetchGymOverpass(endpoint,query){
+ const controller=typeof AbortController!=='undefined'?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),28000):null;
+ try{
+  const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{
+   method:'GET',headers:{'Accept':'application/json'},mode:'cors',cache:'no-store',
+   signal:controller?.signal
+  });
+  const raw=await response.text();
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const contentType=(response.headers.get('content-type')||'').toLowerCase();
+  const trimmed=raw.trim();
+  if(!trimmed||trimmed.startsWith('<')||/<!doctype\s+html/i.test(trimmed)||contentType.includes('text/html')){
+   throw new Error('O servidor retornou uma página HTML em vez de dados do mapa.');
+  }
+  let data;
+  try{data=JSON.parse(trimmed)}catch(e){throw new Error('Resposta inválida do servidor de mapas (não é JSON).')}
+  if(!data||!Array.isArray(data.elements))throw new Error('Resposta do servidor de mapas sem resultados válidos.');
+  return data;
+ }finally{if(timer)clearTimeout(timer)}
+}
 async function findNearbyGyms(){
  const btn=$('findGymsBtn'),status=$('gymStatus'),radius=Number($('gymRadius').value)||5000;
  if(!navigator.geolocation){status.textContent='Este navegador não disponibiliza localização. Abra o FITLIFE em um navegador compatível e permita o acesso.';return}
  btn.disabled=true;btn.textContent='Buscando…';status.textContent='Aguardando sua autorização de localização…';
  navigator.geolocation.getCurrentPosition(async pos=>{
   const lat=pos.coords.latitude,lon=pos.coords.longitude,key=gymCacheKey(lat,lon,radius);
-  try{const cached=JSON.parse(localStorage.getItem(key)||'null');if(cached&&Date.now()-cached.savedAt<1800000){renderGymResults(cached.items,lat,lon);status.textContent='Resultados recentes carregados.';btn.disabled=false;btn.textContent='↻ Atualizar busca';return}}catch(e){}
+  try{
+   const cached=JSON.parse(localStorage.getItem(key)||'null');
+   if(cached&&Date.now()-cached.savedAt<1800000){
+    renderGymResults(cached.items,lat,lon);status.textContent='Resultados recentes carregados.';
+    btn.disabled=false;btn.textContent='↻ Atualizar busca';return;
+   }
+  }catch(e){}
   status.textContent='Procurando academias no mapa…';
-  const q='[out:json][timeout:25];(node["leisure"="fitness_centre"](around:'+radius+','+lat+','+lon+');way["leisure"="fitness_centre"](around:'+radius+','+lat+','+lon+');relation["leisure"="fitness_centre"](around:'+radius+','+lat+','+lon+');node["leisure"="sports_centre"](around:'+radius+','+lat+','+lon+');way["leisure"="sports_centre"](around:'+radius+','+lat+','+lon+');relation["leisure"="sports_centre"](around:'+radius+','+lat+','+lon+');node["amenity"="gym"](around:'+radius+','+lat+','+lon+');way["amenity"="gym"](around:'+radius+','+lat+','+lon+');relation["amenity"="gym"](around:'+radius+','+lat+','+lon+'););out center tags;';
-  const endpoints=[
+  const q='[out:json][timeout:25];(node["leisure"="fitness_centre"](around:'+radius+','+lat+','+lon+');way["leisure"="fitness_centre"](around:'+radius+','+lat+','+lon+');relation["leisure"="fitness_centre"](around:'+radius+','+lat+','+lon+');node["leisure"="sports_centre"](around:'+radius+','+lat+','+lon+');way["leisure"="sports_centre"](around:'+radius+','+lat+','+lon+');node["amenity"="gym"](around:'+radius+','+lat+','+lon+');way["amenity"="gym"](around:'+radius+','+lat+','+lon+'););out center tags;';
+  const servers=[
+   'https://overpass.private.coffee/api/interpreter',
    'https://overpass-api.de/api/interpreter',
-   'https://overpass.kumi.systems/api/interpreter',
-   'https://overpass.nchc.org.tw/api/interpreter'
+   'https://overpass.kumi.systems/api/interpreter'
   ];
-  let data=null,lastError=null;
-  for(const endpoint of endpoints){
-   try{
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
-    let res;
-    try{res=await fetch(endpoint+'?data='+encodeURIComponent(q),{method:'GET',headers:{'Accept':'application/json'},signal:controller.signal,cache:'no-store'})}
-    finally{clearTimeout(timer)}
-    const body=await res.text();
-    if(!res.ok)throw new Error('Servidor respondeu HTTP '+res.status+'.');
-    let parsed;
-    try{parsed=JSON.parse(body)}catch(parseError){
-     const preview=body.trim().slice(0,80);
-     throw new Error(preview.startsWith('<')?'O servidor de mapas retornou uma página HTML em vez de dados JSON.':'A resposta do servidor de mapas não está em formato JSON válido.');
-    }
-    if(!parsed||!Array.isArray(parsed.elements))throw new Error('A resposta do mapa não contém a lista de estabelecimentos esperada.');
-    data=parsed;break;
-   }catch(err){lastError=err}
+  let data=null,serverErrors=[];
+  for(const endpoint of servers){
+   try{data=await fetchGymOverpass(endpoint,q);break}
+   catch(err){serverErrors.push(new URL(endpoint).hostname+': '+(err.message||'falha de conexão'))}
   }
   try{
-   if(!data)throw lastError||new Error('Nenhum servidor de mapas respondeu.');
-   const items=(data.elements||[]).map(e=>{const t=e.tags||{},la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon;if(!Number.isFinite(la)||!Number.isFinite(lo))return null;return {name:t.name||t.brand||'Academia sem nome cadastrado',lat:la,lon:lo,address:[t['addr:street'],t['addr:housenumber'],t['addr:suburb']||t['addr:neighbourhood'],t['addr:city']].filter(Boolean).join(', '),phone:t.phone||t['contact:phone']||'',website:t.website||t['contact:website']||'',opening:t.opening_hours||'',fee:t.fee||'',distance:gymDistance(lat,lon,la,lo)}}).filter(Boolean).sort((a,b)=>a.distance-b.distance);
+   if(!data)throw new Error('Todos os servidores públicos de mapas estão indisponíveis. Tente novamente mais tarde.');
+   const items=data.elements.map(e=>{
+    const t=e.tags||{},la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon;
+    if(!Number.isFinite(la)||!Number.isFinite(lo))return null;
+    return {name:t.name||t.brand||'Academia sem nome cadastrado',lat:la,lon:lo,address:[t['addr:street'],t['addr:housenumber'],t['addr:suburb']||t['addr:neighbourhood'],t['addr:city']].filter(Boolean).join(', '),phone:t.phone||t['contact:phone']||'',website:t.website||t['contact:website']||'',opening:t.opening_hours||'',fee:t.fee||'',distance:gymDistance(lat,lon,la,lo)};
+   }).filter(Boolean).sort((a,b)=>a.distance-b.distance);
    const unique=[...new Map(items.map(x=>[x.name+'|'+x.lat.toFixed(5)+'|'+x.lon.toFixed(5),x])).values()];
-   localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),items:unique}));localStorage.fitGymLast=JSON.stringify({savedAt:Date.now(),items:unique,lat,lon});renderGymResults(unique,lat,lon);status.textContent=unique.length?unique.length+' academia(s) encontradas em até '+(radius/1000)+' km.':'Nenhuma academia cadastrada no mapa dentro deste raio. Tente ampliar a distância.';
+   localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),items:unique}));
+   localStorage.fitGymLast=JSON.stringify({savedAt:Date.now(),items:unique,lat,lon});
+   renderGymResults(unique,lat,lon);
+   status.textContent=unique.length?unique.length+' academia(s) encontradas em até '+(radius/1000)+' km.':'Nenhuma academia cadastrada no mapa dentro deste raio. Tente ampliar a distância.';
   }catch(err){
-   console.warn('FITLIFE: falha na consulta de academias',err);
-   status.textContent='Não foi possível consultar o mapa agora. '+(err.message||'Verifique sua conexão e tente novamente.');
+   status.textContent=(err.message||'Não foi possível consultar o mapa agora.')+(serverErrors.length?' ('+serverErrors.join('; ')+')':'');
   }finally{btn.disabled=false;btn.textContent='↻ Atualizar busca'}
- },err=>{const msgs={1:'Permissão de localização negada. Autorize o acesso nas configurações do navegador.',2:'Sua localização não está disponível no momento.',3:'A localização demorou demais. Tente novamente.'};status.textContent=msgs[err.code]||'Não foi possível obter sua localização.';btn.disabled=false;btn.textContent='⌖ Usar minha localização'},{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+ },err=>{
+  const msgs={1:'Permissão de localização negada. Autorize o acesso nas configurações do navegador.',2:'Sua localização não está disponível no momento.',3:'A localização demorou demais. Tente novamente.'};
+  status.textContent=msgs[err.code]||'Não foi possível obter sua localização.';
+  btn.disabled=false;btn.textContent='⌖ Usar minha localização';
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
 }
 function renderGymResults(items,lat,lon){
  gymLastResults=items||[];$('gymCount').textContent=gymLastResults.length+' unidades';
@@ -1075,7 +1097,6 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.a
 (()=>{
  const intro=document.getElementById('fitlifeIntro');
  const video=document.getElementById('fitlifeIntroVideo');
- const soundButton=document.getElementById('fitlifeIntroSound');
  const auth=document.getElementById('authScreen');
  if(!intro||!video){if(auth)auth.classList.add('intro-revealed');return;}
  let finished=false,started=false;
@@ -1087,14 +1108,21 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.a
    if(auth){auth.classList.remove('intro-hidden');auth.classList.add('intro-revealed');}
   },1150);
  };
+ const startMutedFallback=()=>{
+  video.muted=true;
+  const fallback=video.play();
+  if(fallback&&typeof fallback.catch==='function')fallback.catch(err=>{
+   console.warn('Reprodução automática da introdução bloqueada:',err);
+  });
+ };
  const showAndPlay=()=>{
   if(started||finished)return;started=true;
   intro.classList.add('is-visible');
-  video.muted=true;
+  video.muted=false;
   const result=video.play();
   if(result&&typeof result.catch==='function')result.catch(err=>{
-   console.warn('Autoplay da introdução bloqueado:',err);
-   if(soundButton){soundButton.hidden=false;soundButton.textContent='▶ Reproduzir introdução';}
+   console.warn('Reprodução automática com áudio bloqueada; tentando sem som:',err);
+   startMutedFallback();
   });
  };
  video.addEventListener('loadeddata',showAndPlay,{once:true});
@@ -1103,29 +1131,25 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.a
  video.addEventListener('ended',revealLogin,{once:true});
  video.addEventListener('error',()=>{
   console.error('Não foi possível carregar assets/intro-fitlife.mp4',video.error);
-  if(soundButton){soundButton.hidden=false;soundButton.textContent='Vídeo indisponível';}
-  // Mantém a tela escura por um instante e revela o login sem deixar a abertura travada.
   window.setTimeout(revealLogin,900);
  },{once:true});
- if(soundButton){
-  soundButton.addEventListener('click',()=>{
-   if(!started){video.currentTime=0;showAndPlay();}
-   video.muted=false;
-   video.play().then(()=>{soundButton.hidden=true;}).catch(err=>{
-    console.warn('Áudio ainda bloqueado pelo navegador:',err);
-    soundButton.textContent='Toque para ativar o som';
-   });
+ // Qualquer toque/clique na tela de abertura tenta liberar o áudio, sem botão dedicado.
+ const enableAudioFromScreen=()=>{
+  if(finished)return;
+  if(!started){video.currentTime=0;showAndPlay();}
+  video.muted=false;
+  const playResult=video.play();
+  if(playResult&&typeof playResult.catch==='function')playResult.catch(err=>{
+   console.warn('O navegador ainda não permitiu áudio na introdução:',err);
+   video.muted=true;
   });
- }
- // Tocar no vídeo também libera o áudio, respeitando a exigência de interação do navegador.
- intro.addEventListener('pointerdown',()=>{
-  if(video.paused){showAndPlay();video.play().catch(()=>{});}
-  if(video.muted){video.muted=false;video.play().then(()=>{if(soundButton)soundButton.hidden=true;}).catch(()=>{video.muted=true;});}
- },{once:true});
- // Inicia o carregamento e aguarda os dados reais do vídeo antes de revelar a imagem.
+ };
+ intro.addEventListener('pointerdown',enableAudioFromScreen);
+ intro.addEventListener('keydown',e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();enableAudioFromScreen();}
+ });
  video.load();
  window.setTimeout(()=>{if(!started&&!finished){intro.classList.add('is-visible');showAndPlay();}},1800);
- // Fallback longo: não interrompe carregamentos lentos; o vídeo tem cerca de 8 segundos.
  window.setTimeout(()=>{if(!finished&&video.readyState<2)revealLogin();},20000);
 })();
 </script></body></html>
