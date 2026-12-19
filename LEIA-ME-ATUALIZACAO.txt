@@ -1,0 +1,46 @@
+FITLIFE — ATUALIZAÇÃO DO DASHBOARD (TEMA ESCURO + ATLETA)
+
+Este pacote contém o projeto web completo. A introdução em vídeo, as telas de login/cadastro e os recursos existentes foram preservados.
+
+ALTERAÇÕES DESTA VERSÃO
+- Removido o botão de alternância de tema; o aplicativo permanece somente no tema escuro.
+- Removidas as regras e funções do tema claro para evitar alternância acidental.
+- Corrigido o asset do atleta: agora é um WebP com canal alfa/transparência real, em vez do PNG anterior que podia apresentar fundo/halo e falhar após a publicação.
+- O atleta é carregado em camada de primeiro plano, maior que o cartão e posicionado para ultrapassar suas bordas.
+- O service worker recebeu novo nome de cache e pré-carrega o novo arquivo atleta-destaque.webp.
+- Introdução em vídeo, imagens de login, manifest e ícone foram mantidos.
+
+PUBLICAÇÃO NO GITHUB PAGES
+1. Extraia o ZIP.
+2. Na raiz do repositório, substitua index.html e sw.js pelos arquivos desta pasta.
+3. Dentro da pasta assets do GitHub, mantenha intro-fitlife.mp4, login-feminino.webp e login-masculino.webp.
+4. Envie também o novo arquivo assets/atleta-destaque.webp.
+5. Não é mais necessário usar atleta-destaque.png. O arquivo novo deve manter exatamente o nome atleta-destaque.webp.
+6. Aguarde o GitHub Pages publicar e abra o site novamente. Se o navegador mantiver uma versão antiga, feche a aba e abra o endereço de novo após alguns instantes.
+
+OBSERVAÇÃO
+O atleta foi exportado em WebP com transparência e o arquivo foi validado localmente. O resultado final do GitHub Pages e a aparência no aparelho precisam ser conferidos após a publicação. As imagens esportivas externas do dashboard dependem de conexão com a internet.
+
+
+ATUALIZAÇÃO v14.2.0 — 19/12/2026
+- Ícone de configurações no cabeçalho (substitui o sol).
+- Painel de notificações, horário de lembrete e versão do aplicativo.
+- Lembretes locais durante o uso do app; push em segundo plano requer serviço push/VAPID no servidor.
+- Ajuste de recorte do atleta para alinhar a base à borda inferior do cartão.
+- Cantos arredondados reforçados no cabeçalho, cartão principal e componentes.
+
+
+ATUALIZAÇÃO v14.2.0
+- Recorte do atleta em moldura própria: ultrapassa topo/lateral e termina exatamente na base do card.
+- Cantos arredondados reforçados no card principal e no cabeçalho.
+- Ícone de configurações redesenhado em SVG com traço correto.
+- Fotos locais em WebP para café da manhã, almoço e lanche na área de Nutrição.
+- Cache atualizado para v14.2.
+
+
+VERSÃO 14.3 — AJUSTE FINO
+- Atleta deslocado para a esquerda e alinhado à base do cartão.
+- Área de recorte estendida acima do cartão para preservar a cabeça inteira.
+- Texto do cartão permanece em camada superior à imagem do atleta.
+- Fotos das refeições incorporadas diretamente ao HTML para evitar falhas de caminho no GitHub Pages.
+- Cache atualizado para carregar a versão nova.

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'fitlife-v14-video-intro-8';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './assets/login-feminino.webp','./assets/login-masculino.webp'];
+const CACHE_NAME = 'fitlife-v14-3-athlete-nutrition';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './assets/login-feminino.webp','./assets/login-masculino.webp','./assets/atleta-destaque.webp','./assets/refeicao-cafe.webp','./assets/refeicao-almoco.webp','./assets/refeicao-lanche.webp'];
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE_NAME);
