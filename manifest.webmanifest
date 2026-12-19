@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "FITLIFE — Treine, evolua, conquiste",
+  "short_name": "FITLIFE",
+  "description": "Seu espaço de treino, nutrição e evolução fitness.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d0b",
+  "theme_color": "#090d0b",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

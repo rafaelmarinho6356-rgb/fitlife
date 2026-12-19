@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#090d0b"/>
+<path d="M76 256h55m250 0h55M98 205v102m-25-75v48m366-75v102m25-75v48" fill="none" stroke="#c5ff4a" stroke-width="22" stroke-linecap="round"/>
+<path d="M130 260c0-100 54-166 126-166s126 66 126 166" fill="none" stroke="#c5ff4a" stroke-width="15"/>
+<path d="M196 174c-22 0-35 15-35 37l-16 36 37 15 29-28 19 22h52l19-22 29 28 37-15-16-36c0-22-13-37-35-37l-31 20h-58z" fill="#f2f7f3"/>
+<path d="m215 184-16-26 24-20 26 13h14l26-13 24 20-16 26-30 9h-22z" fill="#f2f7f3"/>
+<text x="256" y="410" text-anchor="middle" font-family="Arial,sans-serif" font-size="64" font-weight="900" fill="#c5ff4a">FITLIFE</text>
+</svg>
